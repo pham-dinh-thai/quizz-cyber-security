@@ -88,12 +88,43 @@
     .review-item .ra{font-size:14px;color:#374151}
     .hidden{display:none !important}
     footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center}
-    @media (max-width:640px){
-      h1{font-size:24px}
-      .question{font-size:18px}
-      .panel{padding:16px}
-      .btn{width:100%}
-      .actions .btn{width:auto;flex:1}
+
+    /* Mobile */
+    @media (max-width: 768px){
+      .wrap{padding:14px 12px 110px}
+      header{margin-bottom:14px}
+      h1{font-size:22px;line-height:1.25}
+      .sub{font-size:14px}
+      .panel{padding:14px;border-radius:12px;margin-bottom:12px}
+      .controls{grid-template-columns:1fr;gap:10px}
+      .row{gap:8px}
+      .btn{width:100%;min-height:46px;padding:12px 14px;font-size:15px}
+      .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+      .actions .btn{width:100%;flex:unset}
+      #finishBtn{grid-column:1 / -1}
+      .question{font-size:18px;line-height:1.5;margin-bottom:14px}
+      .option{padding:14px 12px;gap:10px;font-size:15px}
+      .option input{width:18px;height:18px;margin-top:2px}
+      .topbar{flex-direction:column;align-items:stretch}
+      .flag-btn{width:100%;justify-content:center;min-height:44px}
+      .meta{font-size:13px}
+      .stats{gap:8px}
+      .pill{font-size:12px;padding:6px 9px}
+      .nav-grid{display:grid;grid-template-columns:repeat(8, minmax(0,1fr));gap:6px}
+      .nav-dot{min-width:0;width:100%;height:36px;padding:0;font-size:12px;border-radius:8px}
+      .navigator-head{flex-direction:column;align-items:stretch}
+      .navigator-head .row{width:100%}
+      .navigator-head .btn{width:100%}
+      .score-big{font-size:34px}
+      .review-item{padding:12px}
+    }
+    @media (max-width: 420px){
+      h1{font-size:20px}
+      .question{font-size:17px}
+      .actions{grid-template-columns:1fr}
+      .nav-grid{grid-template-columns:repeat(6, minmax(0,1fr));}
+      .nav-dot{height:34px;font-size:11px}
+      .stats .pill{flex:1 1 calc(50% - 8px);text-align:center}
     }
   </style>
 </head>
@@ -131,7 +162,7 @@
         <label class="toggle"><input type="checkbox" id="shuffleQ" checked /> Xáo trộn câu hỏi</label>
         <label class="toggle"><input type="checkbox" id="shuffleO" /> Xáo trộn đáp án A/B/C/D</label>
       </div>
-      <div class="row" style="margin-top:16px">
+      <div class="actions" style="margin-top:16px">
         <button class="btn btn-primary" id="startBtn">Bắt đầu làm bài</button>
         <button class="btn btn-ghost" id="resetBankBtn" type="button">Đặt lại</button>
       </div>
