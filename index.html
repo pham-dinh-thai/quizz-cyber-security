@@ -87,6 +87,8 @@
     .review-item .rq{font-weight:600;margin-bottom:6px}
     .review-item .ra{font-size:14px;color:#374151}
     .hidden{display:none !important}
+    .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:999;max-width:92vw;text-align:center;opacity:0;pointer-events:none;transition:opacity .25s ease}
+    .toast.show{opacity:1}
     footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center}
 
     /* Mobile */
@@ -161,10 +163,13 @@
       <div class="row" style="margin-top:12px">
         <label class="toggle"><input type="checkbox" id="shuffleQ" checked /> Xáo trộn câu hỏi</label>
         <label class="toggle"><input type="checkbox" id="shuffleO" /> Xáo trộn đáp án A/B/C/D</label>
+        <label class="toggle"><input type="checkbox" id="repeatWrong" checked /> Lặp lại câu sai đến khi đúng</label>
       </div>
       <div class="actions" style="margin-top:16px">
         <button class="btn btn-primary" id="startBtn">Bắt đầu làm bài</button>
+        <button class="btn btn-ghost hidden" id="resumeBtn" type="button">Tiếp tục bài trước</button>
         <button class="btn btn-ghost" id="resetBankBtn" type="button">Đặt lại</button>
+        <button class="btn btn-ghost" id="clearSaveBtn" type="button">Xóa tiến trình đã lưu</button>
       </div>
       <div class="stats" id="bankStats"></div>
     </section>
@@ -180,6 +185,7 @@
         <span class="pill bad" id="wrongPill">Sai: 0</span>
         <span class="pill" id="answeredPill">Đã làm: 0</span>
         <span class="pill warn" id="flagPill">Chưa chắc: 0</span>
+        <span class="pill" id="autosavePill">✓ Tự động lưu</span>
       </div>
 
       <div style="margin-top:18px">
@@ -234,6 +240,8 @@
       <div id="reviewWrap"></div>
     </section>
 
+  <div class="toast" id="toast"></div>
+
     <footer>
       Mẹo: dùng chế độ <b>Luyện tập</b> để xem đáp án ngay, hoặc chế độ <b>Kiểm tra</b> để tự chấm như thi thật.
     </footer>
@@ -254,8 +262,11 @@
       countInput: document.getElementById('countInput'),
       shuffleQ: document.getElementById('shuffleQ'),
       shuffleO: document.getElementById('shuffleO'),
+      repeatWrong: document.getElementById('repeatWrong'),
       startBtn: document.getElementById('startBtn'),
+      resumeBtn: document.getElementById('resumeBtn'),
       resetBankBtn: document.getElementById('resetBankBtn'),
+      clearSaveBtn: document.getElementById('clearSaveBtn'),
       bankStats: document.getElementById('bankStats'),
       setupPanel: document.getElementById('setupPanel'),
       quizPanel: document.getElementById('quizPanel'),
@@ -267,6 +278,8 @@
       wrongPill: document.getElementById('wrongPill'),
       answeredPill: document.getElementById('answeredPill'),
       flagPill: document.getElementById('flagPill'),
+      autosavePill: document.getElementById('autosavePill'),
+      toast: document.getElementById('toast'),
       qSource: document.getElementById('qSource'),
       questionText: document.getElementById('questionText'),
       optionsWrap: document.getElementById('optionsWrap'),
@@ -300,6 +313,64 @@
     let lastConfig = null;
     let viewMode = 'all'; // 'all' | 'flagged'
     let visibleIndices = []; // indices into quiz currently navigable
+    let requeued = {};  // id -> bool, avoid infinite immediate duplicate queue
+    const STORAGE_KEY = 'att_quiz_state_v1';
+    let finished = false;
+    let toastTimer = null;
+
+    function showToast(msg) {
+      els.toast.textContent = msg;
+      els.toast.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => els.toast.classList.remove('show'), 3200);
+    }
+
+    function readSavedState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return null;
+        const st = JSON.parse(raw);
+        if (!st || !Array.isArray(st.quiz) || !st.quiz.length || !st.lastConfig) return null;
+        return st;
+      } catch (e) { return null; }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          quiz, index, answers, revealed, flagged, requeued,
+          lastConfig, viewMode, finished
+        }));
+      } catch (e) { /* storage unavailable */ }
+    }
+
+    function clearSavedState() {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      els.resumeBtn.classList.add('hidden');
+    }
+
+    function restoreState(st) {
+      quiz = st.quiz;
+      index = Math.min(Math.max(0, st.index || 0), quiz.length - 1);
+      answers = st.answers || {};
+      revealed = st.revealed || {};
+      flagged = st.flagged || {};
+      requeued = st.requeued || {};
+      lastConfig = st.lastConfig;
+      viewMode = st.viewMode || 'all';
+      finished = !!st.finished;
+      els.setupPanel.classList.add('hidden');
+      if (finished) {
+        els.quizPanel.classList.add('hidden');
+        els.resultPanel.classList.remove('hidden');
+        showResult(false);
+      } else {
+        els.resultPanel.classList.add('hidden');
+        els.quizPanel.classList.remove('hidden');
+        syncView();
+        render();
+      }
+    }
 
     function shuffle(arr) {
       const a = arr.slice();
@@ -332,25 +403,39 @@
     }
 
     function makeDisplayOptions(q, shuffleO) {
-      const optionEntries = ['A','B','C','D'].map(k => ({ key: k, text: q.options[k] }));
-      return shuffleO ? shuffle(optionEntries) : optionEntries;
+      const labels = ['A','B','C','D'];
+      const origKeys = shuffleO ? shuffle(labels) : labels.slice();
+      // keep display labels in A,B,C,D order; randomize which original option sits in each slot
+      return labels.map((display, i) => ({ display, orig: origKeys[i], text: q.options[origKeys[i]] }));
+    }
+
+    function displayLabelFor(q, origKey) {
+      if (!origKey) return '';
+      const found = (q.displayOptions || []).find(o => o.orig === origKey);
+      return found ? found.display : origKey;
+    }
+
+    function optionTextByOrig(q, origKey) {
+      return (q.options && q.options[origKey]) ? q.options[origKey] : '';
     }
 
     function buildQuiz(config, sourceItems) {
       let items = (sourceItems || ALL.filter(q => config.source === 'all' ? true : q.source === config.source)).map(q => ({ ...q }));
       // always clone options structure
-      items = items.map(q => ({ ...q, options: { ...q.options }, displayOptions: makeDisplayOptions(q, config.shuffleO) }));
+      items = items.map((q, i) => ({ ...q, uid: 'u' + i + '_' + q.id, options: { ...q.options }, displayOptions: makeDisplayOptions(q, config.shuffleO) }));
       if (config.shuffleQ) items = shuffle(items);
       const count = config.count && config.count > 0 ? Math.min(config.count, items.length) : items.length;
       return items.slice(0, count);
     }
 
     function startQuiz(config, sourceItems, keepFlags) {
+      finished = false;
       lastConfig = { ...config };
       quiz = buildQuiz(config, sourceItems);
       index = 0;
       answers = {};
       revealed = {};
+      requeued = {};
       if (!keepFlags) flagged = {};
       viewMode = 'all';
       visibleIndices = quiz.map((_, i) => i);
@@ -359,28 +444,53 @@
       els.quizPanel.classList.remove('hidden');
       syncView();
       render();
+      saveState();
     }
 
     function current() { return quiz[index]; }
 
-    function getScore() {
-      let correct = 0, wrong = 0, unanswered = 0;
+    function uniqueQuiz() {
+      const seen = new Set();
+      const out = [];
       for (const q of quiz) {
-        const a = answers[q.id];
+        if (seen.has(q.id)) continue;
+        seen.add(q.id);
+        out.push(q);
+      }
+      return out;
+    }
+
+    function latestAnswer(q) {
+      let latest = null;
+      for (const inst of quiz) {
+        if (inst.id === q.id && answers[inst.uid] !== undefined) latest = answers[inst.uid];
+      }
+      return latest;
+    }
+
+    function isQuestionFlagged(q) {
+      return quiz.some(inst => inst.id === q.id && flagged[inst.uid]);
+    }
+
+    function getScore() {
+      const items = uniqueQuiz();
+      let correct = 0, wrong = 0, unanswered = 0;
+      for (const q of items) {
+        const a = latestAnswer(q);
         if (!a) unanswered++;
         else if (a === q.answer) correct++;
         else wrong++;
       }
-      return { correct, wrong, unanswered, total: quiz.length };
+      return { correct, wrong, unanswered, total: items.length, attempts: quiz.length };
     }
 
     function getFlagCount() {
-      return quiz.filter(q => flagged[q.id]).length;
+      return uniqueQuiz().filter(q => isQuestionFlagged(q)).length;
     }
 
     function syncView() {
       if (viewMode === 'flagged') {
-        visibleIndices = quiz.map((q, i) => flagged[q.id] ? i : -1).filter(i => i >= 0);
+        visibleIndices = quiz.map((q, i) => flagged[q.uid] ? i : -1).filter(i => i >= 0);
         if (visibleIndices.length === 0) {
           viewMode = 'all';
           visibleIndices = quiz.map((_, i) => i);
@@ -404,8 +514,8 @@
         b.textContent = String(i + 1);
         b.title = `Câu ${i + 1}`;
         if (i === index) b.classList.add('current');
-        const a = answers[q.id];
-        const isRevealed = lastConfig.mode === 'practice' && revealed[q.id];
+        const a = answers[q.uid];
+        const isRevealed = lastConfig.mode === 'practice' && revealed[q.uid];
         if (a) {
           if (isRevealed) {
             b.classList.add(a === q.answer ? 'correct' : 'wrong');
@@ -413,8 +523,8 @@
             b.classList.add('answered');
           }
         }
-        if (flagged[q.id]) b.classList.add('flagged');
-        if (viewMode === 'flagged' && !flagged[q.id]) {
+        if (flagged[q.uid]) b.classList.add('flagged');
+        if (viewMode === 'flagged' && !flagged[q.uid]) {
           b.style.opacity = '0.35';
         }
         b.addEventListener('click', () => { index = i; render(); });
@@ -438,7 +548,9 @@
       const s = getScore();
       const posInView = visibleIndices.indexOf(index);
       const viewLabel = viewMode === 'flagged' ? ` (đang xem câu chưa chắc ${posInView + 1}/${visibleIndices.length})` : '';
-      els.progressText.textContent = `Câu ${index + 1}/${total}${viewLabel}`;
+      const uniqueTotal = uniqueQuiz().length;
+      const repeatNote = total > uniqueTotal ? ` • gồm ${total - uniqueTotal} câu lặp lại` : '';
+      els.progressText.textContent = `Câu ${index + 1}/${total}${viewLabel}${repeatNote}`;
       els.modeText.textContent = lastConfig.mode === 'practice' ? 'Chế độ: Luyện tập' : 'Chế độ: Kiểm tra';
       els.progressBar.style.width = ((index + 1) / total * 100) + '%';
       updatePills();
@@ -448,13 +560,13 @@
       els.questionText.textContent = q.q;
 
       // flag button
-      const isFlagged = !!flagged[q.id];
+      const isFlagged = !!flagged[q.uid];
       els.flagBtn.classList.toggle('active', isFlagged);
       els.flagStar.textContent = isFlagged ? '★' : '☆';
       els.flagBtnText.textContent = isFlagged ? 'Đã đánh dấu chưa chắc' : 'Đánh dấu chưa chắc';
 
-      const chosen = answers[q.id] || '';
-      const showAnswer = lastConfig.mode === 'practice' && !!revealed[q.id];
+      const chosen = answers[q.uid] || ''; // original key
+      const showAnswer = lastConfig.mode === 'practice' && !!revealed[q.uid];
       const locked = showAnswer;
 
       els.optionsWrap.innerHTML = '';
@@ -464,31 +576,32 @@
         const input = document.createElement('input');
         input.type = 'radio';
         input.name = 'opt';
-        input.value = opt.key;
-        input.checked = chosen === opt.key;
+        input.value = opt.orig;
+        input.checked = chosen === opt.orig;
         input.disabled = locked;
         input.addEventListener('change', () => {
-          answers[q.id] = opt.key;
+          answers[q.uid] = opt.orig; // store original key
           updatePills();
           renderNav();
+          saveState();
           // in exam mode show small confirmation text
           if (lastConfig.mode === 'exam') {
             els.feedback.className = 'feedback show neutral';
-            els.feedback.textContent = `Đã chọn ${opt.key}. (Đáp án sẽ hiện sau khi nộp bài)`;
+            els.feedback.textContent = `Đã chọn ${opt.display}. (Đáp án sẽ hiện sau khi nộp bài)`;
           }
         });
 
         const letter = document.createElement('span');
         letter.className = 'letter';
-        letter.textContent = opt.key + '.';
+        letter.textContent = opt.display + '.';
         const text = document.createElement('span');
         text.className = 'text';
         text.textContent = opt.text;
 
         if (showAnswer) {
-          if (opt.key === q.answer) label.classList.add('correct');
-          if (chosen && opt.key === chosen && chosen !== q.answer) label.classList.add('wrong');
-          if (opt.key !== q.answer && opt.key !== chosen) label.classList.add('dim');
+          if (opt.orig === q.answer) label.classList.add('correct');
+          if (chosen && opt.orig === chosen && chosen !== q.answer) label.classList.add('wrong');
+          if (opt.orig !== q.answer && opt.orig !== chosen) label.classList.add('dim');
         }
 
         label.appendChild(input);
@@ -500,32 +613,35 @@
       // feedback
       els.feedback.className = 'feedback';
       els.feedback.textContent = '';
+      const correctDisplay = displayLabelFor(q, q.answer);
+      const chosenDisplay = displayLabelFor(q, chosen);
       if (showAnswer) {
         if (!chosen) {
           els.feedback.classList.add('show','neutral');
-          els.feedback.textContent = `Bạn chưa chọn đáp án. Đáp án đúng là ${q.answer}: ${q.options[q.answer]}`;
+          els.feedback.textContent = `Bạn chưa chọn đáp án. Đáp án đúng là ${correctDisplay}: ${optionTextByOrig(q, q.answer)}`;
         } else if (chosen === q.answer) {
           els.feedback.classList.add('show','ok');
-          els.feedback.textContent = `Chính xác! Đáp án đúng là ${q.answer}.`;
+          els.feedback.textContent = `Chính xác! Đáp án đúng là ${correctDisplay}.`;
         } else {
           els.feedback.classList.add('show','bad');
-          els.feedback.textContent = `Chưa đúng. Bạn chọn ${chosen}, đáp án đúng là ${q.answer}: ${q.options[q.answer]}`;
+          els.feedback.textContent = `Chưa đúng. Bạn chọn ${chosenDisplay}, đáp án đúng là ${correctDisplay}: ${optionTextByOrig(q, q.answer)}`;
         }
       } else if (lastConfig.mode === 'exam' && chosen) {
         els.feedback.classList.add('show','neutral');
-        els.feedback.textContent = `Đã chọn ${chosen}. (Đáp án sẽ hiện sau khi nộp bài)`;
+        els.feedback.textContent = `Đã chọn ${chosenDisplay}. (Đáp án sẽ hiện sau khi nộp bài)`;
       }
 
       const pos = visibleIndices.indexOf(index);
       els.prevBtn.disabled = pos <= 0;
       els.nextBtn.classList.toggle('hidden', pos >= visibleIndices.length - 1);
       if (lastConfig.mode === 'practice') {
-        els.checkBtn.classList.toggle('hidden', !!revealed[q.id]);
+        els.checkBtn.classList.toggle('hidden', !!revealed[q.uid]);
       } else {
         els.checkBtn.classList.add('hidden');
       }
 
       renderNav();
+      saveState();
     }
 
     function goToOffset(delta) {
@@ -537,14 +653,40 @@
       }
     }
 
+    function queueWrongQuestion(q) {
+      if (!lastConfig || lastConfig.mode !== 'practice' || !lastConfig.repeatWrong) return;
+      if (requeued[q.id]) return; // already queued once for this pass
+      requeued[q.id] = true;
+      const clone = { ...q, uid: 'u' + quiz.length + '_' + q.id + '_r', options: { ...q.options }, displayOptions: makeDisplayOptions(q, !!lastConfig.shuffleO) };
+      // insert a bit later so it doesn't appear immediately
+      const insertAt = Math.min(quiz.length, index + 2 + Math.floor(Math.random() * 3));
+      quiz.splice(insertAt, 0, clone);
+      syncView();
+    }
+
     function checkCurrent() {
       const q = current();
-      revealed[q.id] = true;
+      if (revealed[q.uid]) return;
+      revealed[q.uid] = true;
+      const chosen = answers[q.uid];
+      const wasCorrect = chosen && chosen === q.answer;
+      if (!wasCorrect) {
+        queueWrongQuestion(q);
+      }
       render();
+      if (!wasCorrect && lastConfig && lastConfig.mode === 'practice' && lastConfig.repeatWrong) {
+        // nudge message
+        const note = document.createElement('div');
+        note.style.marginTop = '8px';
+        note.style.fontSize = '13px';
+        note.style.color = '#92400e';
+        note.textContent = 'Câu này sẽ xuất hiện lại sau để bạn làm lại.';
+        els.feedback.appendChild(note);
+      }
     }
 
     function jumpToNextFlagged() {
-      const flaggedIndices = quiz.map((q, i) => flagged[q.id] ? i : -1).filter(i => i >= 0);
+      const flaggedIndices = quiz.map((q, i) => flagged[q.uid] ? i : -1).filter(i => i >= 0);
       if (flaggedIndices.length === 0) {
         alert('Chưa có câu nào được đánh dấu "chưa chắc". Bấm nút "Đánh dấu chưa chắc" ở câu bạn muốn xem lại.');
         return;
@@ -579,7 +721,7 @@
         const ok = confirm(`Bạn còn ${fc} câu đang đánh dấu "chưa chắc". Bạn muốn nộp bài luôn không?\n\nBấm "Cancel/Hủy" để quay lại xem các câu chưa chắc.`);
         if (!ok) {
           // jump to first flagged for convenience
-          const first = quiz.findIndex(q => flagged[q.id]);
+          const first = quiz.findIndex(q => flagged[q.uid]);
           if (first >= 0) { index = first; render(); }
           return;
         }
@@ -587,8 +729,10 @@
       showResult();
     }
 
-    function showResult() {
+    function showResult(doSave = true) {
       const s = getScore();
+      finished = true;
+      if (doSave) saveState();
       const percent = s.total ? Math.round((s.correct / s.total) * 100) : 0;
       els.quizPanel.classList.add('hidden');
       els.resultPanel.classList.remove('hidden');
@@ -600,7 +744,8 @@
       else if (percent >= 50) grade = 'Trung bình';
       else grade = 'Cần ôn thêm';
       const fc = getFlagCount();
-      els.scoreDetail.textContent = `Tỷ lệ đúng: ${percent}% — ${grade}.` + (fc ? ` (Có ${fc} câu bạn đã đánh dấu chưa chắc.)` : '');
+      const repeatInfo = s.attempts > s.total ? ` (Đã lặp lại ${s.attempts - s.total} lượt cho các câu sai.)` : '';
+      els.scoreDetail.textContent = `Tỷ lệ đúng: ${percent}% — ${grade}.` + repeatInfo + (fc ? ` (Có ${fc} câu bạn đã đánh dấu chưa chắc.)` : '');
       els.resultStats.innerHTML = `
         <span class="pill">Tổng số câu: ${s.total}</span>
         <span class="pill ok">Số câu đúng: ${s.correct}</span>
@@ -609,9 +754,10 @@
         <span class="pill warn">Đánh dấu chưa chắc: ${fc}</span>
       `;
 
-      const wrongItems = quiz.filter(q => answers[q.id] !== q.answer);
-      const correctItems = quiz.filter(q => answers[q.id] && answers[q.id] === q.answer);
-      const flaggedItems = quiz.filter(q => flagged[q.id]);
+      const base = uniqueQuiz();
+      const wrongItems = base.filter(q => latestAnswer(q) !== q.answer);
+      const correctItems = base.filter(q => latestAnswer(q) === q.answer);
+      const flaggedItems = base.filter(q => isQuestionFlagged(q));
 
       els.reviewWrap.innerHTML = '';
 
@@ -675,19 +821,21 @@
       const list = document.createElement('div');
       list.className = 'review-list';
       items.forEach(q => {
-        const chosen = answers[q.id];
+        const chosen = latestAnswer(q);
         const item = document.createElement('div');
         item.className = 'review-item';
         const src = SOURCE_LABEL[q.source] || q.source;
+        const chosenLabel = displayLabelFor(q, chosen) || chosen;
+        const correctLabel = displayLabelFor(q, q.answer) || q.answer;
         const chosenHtml = chosen
-          ? escapeHtml(chosen + '. ' + q.options[chosen])
+          ? escapeHtml(chosenLabel + '. ' + optionTextByOrig(q, chosen))
           : '<i>Chưa chọn</i>';
         const chosenColor = chosen === q.answer ? '#166534' : '#991b1b';
-        const flagMark = flagged[q.id] ? ' <span style="color:#92400e;font-weight:700">[Chưa chắc]</span>' : '';
+        const flagMark = isQuestionFlagged(q) ? ' <span style="color:#92400e;font-weight:700">[Chưa chắc]</span>' : '';
         item.innerHTML = `
           <div class="rq">[${src} - Câu ${q.num}] ${escapeHtml(q.q)}${flagMark}</div>
           <div class="ra"><span style="color:${chosenColor};font-weight:600">Bạn chọn:</span> ${chosenHtml}</div>
-          <div class="ra"><span style="color:#166534;font-weight:600">Đáp án đúng:</span> ${escapeHtml(q.answer + '. ' + q.options[q.answer])}</div>
+          <div class="ra"><span style="color:#166534;font-weight:600">Đáp án đúng:</span> ${escapeHtml(correctLabel + '. ' + optionTextByOrig(q, q.answer))}</div>
         `;
         list.appendChild(item);
       });
@@ -704,16 +852,25 @@
 
     // events
     els.sourceSelect.addEventListener('change', updateBankStats);
+    function syncSetupOptions() {
+      const isPractice = els.modeSelect.value === 'practice';
+      els.repeatWrong.disabled = !isPractice;
+      els.repeatWrong.parentElement.style.opacity = isPractice ? '1' : '0.55';
+    }
+    els.modeSelect.addEventListener('change', syncSetupOptions);
+
     els.startBtn.addEventListener('click', () => {
       const src = els.sourceSelect.value;
       const countVal = els.countInput.value.trim();
       const count = countVal ? parseInt(countVal, 10) : 0;
+      const mode = els.modeSelect.value;
       startQuiz({
         source: src,
-        mode: els.modeSelect.value,
+        mode: mode,
         count: count > 0 ? count : 0,
         shuffleQ: els.shuffleQ.checked,
         shuffleO: els.shuffleO.checked,
+        repeatWrong: mode === 'practice' ? !!els.repeatWrong.checked : false,
       });
     });
     els.resetBankBtn.addEventListener('click', () => {
@@ -722,6 +879,8 @@
       els.countInput.value = '';
       els.shuffleQ.checked = true;
       els.shuffleO.checked = false;
+      els.repeatWrong.checked = true;
+      syncSetupOptions();
       updateBankStats();
     });
     els.prevBtn.addEventListener('click', () => goToOffset(-1));
@@ -731,8 +890,8 @@
 
     els.flagBtn.addEventListener('click', () => {
       const q = current();
-      flagged[q.id] = !flagged[q.id];
-      if (!flagged[q.id] && viewMode === 'flagged') {
+      flagged[q.uid] = !flagged[q.uid];
+      if (!flagged[q.uid] && viewMode === 'flagged') {
         // if unflagging while in flagged view, keep position sensible
       }
       syncView();
@@ -759,7 +918,7 @@
     });
 
     els.retryWrongBtn.addEventListener('click', () => {
-      const wrongItems = quiz.filter(q => answers[q.id] !== q.answer);
+      const wrongItems = uniqueQuiz().filter(q => latestAnswer(q) !== q.answer);
       if (wrongItems.length === 0) return;
       retrySubset(wrongItems, 'sai');
     });
@@ -770,10 +929,20 @@
       startQuiz(config, null, false);
     });
     els.backBtn.addEventListener('click', () => {
+      const st = readSavedState();
+      els.resumeBtn.classList.toggle('hidden', !st);
       els.resultPanel.classList.add('hidden');
       els.quizPanel.classList.add('hidden');
       els.setupPanel.classList.remove('hidden');
       updateBankStats();
+    });
+    els.resumeBtn.addEventListener('click', () => {
+      const st = readSavedState();
+      if (st) restoreState(st);
+    });
+    els.clearSaveBtn.addEventListener('click', () => {
+      clearSavedState();
+      showToast('Đã xóa tiến trình đã lưu');
     });
 
     // keyboard shortcuts
@@ -783,18 +952,25 @@
       if (e.key === 'ArrowRight') { goToOffset(1); }
       if (e.key === 'ArrowLeft') { goToOffset(-1); }
       if (e.key === 'Enter') {
-        if (lastConfig.mode === 'practice' && !revealed[current().id]) checkCurrent();
+        if (lastConfig.mode === 'practice' && !revealed[current().uid]) checkCurrent();
         else goToOffset(1);
       }
       if (e.key === 'f' || e.key === 'F') {
         const q = current();
-        flagged[q.id] = !flagged[q.id];
+        flagged[q.uid] = !flagged[q.uid];
         syncView(); render();
       }
     });
 
     // init
     updateBankStats();
+    syncSetupOptions();
+    const saved = readSavedState();
+    if (saved) {
+      els.resumeBtn.classList.remove('hidden');
+      restoreState(saved);
+      showToast(finished ? 'Đã khôi phục kết quả bài làm trước đó' : 'Đã khôi phục bài làm trước đó (đã lưu đánh dấu & câu trả lời)');
+    }
   </script>
 </body>
 </html>
