@@ -101,19 +101,39 @@
     .sidebar-close{display:inline-flex;align-items:center;justify-content:center;border:1px solid #d1d5db;background:#fff;border-radius:8px;width:34px;height:34px;font-size:18px;cursor:pointer;color:#374151}
     .sidebar-actions{display:grid;gap:8px;margin-bottom:12px}
     .sidebar-actions .btn{width:100%;padding:9px 10px;font-size:13px}
-    .drawer-toggle{display:inline-flex;align-items:center;position:fixed;right:14px;bottom:18px;z-index:60;border:none;background:var(--primary);color:#fff;border-radius:999px;padding:12px 16px;font-size:14px;font-weight:700;box-shadow:0 8px 20px rgba(37,99,235,.35);cursor:pointer}
-    .drawer-toggle.hidden{display:none !important}
-    .drawer-toggle .badge{background:#fff;color:var(--primary);border-radius:999px;padding:1px 7px;font-size:12px;margin-left:6px}
+
     .sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:70}
     .sidebar-overlay.show{display:block}
-    .main-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
-    .main-actions .btn{flex:1}
-    .secondary-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-    .secondary-actions .btn{padding:9px 12px;font-size:13px}
+    .drawer-toggle{display:inline-flex;align-items:center;gap:8px;position:fixed;right:14px;bottom:18px;z-index:60;border:none;background:var(--primary);color:#fff;border-radius:999px;padding:12px 16px;font-size:14px;font-weight:700;box-shadow:0 8px 20px rgba(37,99,235,.35);cursor:pointer}
+    .drawer-toggle.hidden{display:none !important}
+    .submit-fab{display:inline-flex;align-items:center;justify-content:center;position:fixed;right:14px;bottom:74px;z-index:60;border:1px solid #d1d5db;background:#fff;color:#374151;border-radius:999px;padding:10px 16px;font-size:14px;font-weight:700;box-shadow:0 8px 20px rgba(0,0,0,.12);cursor:pointer}
+    .submit-fab.hidden{display:none !important}
+    .main-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+    .main-actions .btn{width:100%}
+    .secondary-actions{display:none}
     .wrap.quiz-active{padding-bottom:90px}
     @media (max-width: 980px){
       .wrap{padding-bottom:90px}
     }
+
+    /* Quiz focus mode */
+    .quiz-panel{padding:18px 18px 16px}
+    .quiz-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+    .quiz-top-left{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+    .quiz-top-right{display:flex;align-items:center;gap:8px}
+    .q-progress{font-size:15px;font-weight:800;color:#111827}
+    .q-mode{font-size:13px}
+    .icon-btn{border:1px solid #d1d5db;background:#fff;color:#374151;width:38px;height:38px;border-radius:10px;cursor:pointer;font-size:18px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
+    .icon-btn:hover{background:#f9fafb}
+    .top-submit{padding:8px 10px;min-height:36px;font-size:13px;width:auto}
+    .stats-compact{display:none;margin-top:10px}
+    .stats-compact.show{display:flex}
+    .quiz-panel .question{font-size:22px;line-height:1.55;margin:10px 0 16px}
+    .quiz-panel .q-source{margin-bottom:0}
+    .quiz-panel .topbar{align-items:center;margin-top:14px}
+    .quiz-panel .flag-btn{padding:8px 10px}
+    .quiz-panel .option{padding:14px 14px}
+    .quiz-panel .feedback{margin-top:14px}
 
     /* Mobile */
     @media (max-width: 768px){
@@ -136,13 +156,22 @@
       .meta{font-size:13px}
       .stats{gap:8px}
       .pill{font-size:12px;padding:6px 9px}
+      .quiz-panel{padding:14px 12px 12px}
+      .quiz-panel .question{font-size:19px;line-height:1.55;margin:8px 0 14px}
+      .quiz-top{margin-bottom:8px}
+      .q-progress{font-size:14px}
+      .quiz-panel .topbar{margin-top:8px;flex-direction:row;align-items:center;justify-content:space-between;gap:8px}
+      .quiz-panel .q-source{font-size:11px;padding:2px 8px;max-width:72%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .icon-btn{width:36px;height:36px}
+      .top-submit{padding:7px 10px;min-height:34px;font-size:12px}
+      .quiz-panel .flag-btn{width:auto;min-height:34px;padding:6px 10px;font-size:12px}
+      .quiz-panel .option{padding:13px 12px}
+      .main-actions{margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+      .main-actions .btn{width:100%;min-height:48px}
+      #prevBtn{grid-column:1 / 2}
+      #nextBtn{grid-column:2 / 3}
       .nav-grid{display:grid;grid-template-columns:repeat(6, minmax(0,1fr));gap:6px}
       .nav-dot{min-width:0;width:100%;height:36px;padding:0;font-size:12px;border-radius:8px}
-      .main-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-      .main-actions .btn{width:100%;min-height:46px}
-      #nextBtn,#checkBtn{grid-column:1 / -1}
-      .secondary-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-      .secondary-actions .btn{width:100%;font-size:13px;min-height:42px;padding:10px 8px}
       .score-big{font-size:34px}
       .review-item{padding:12px}
     }
@@ -150,7 +179,6 @@
       h1{font-size:20px}
       .question{font-size:17px}
       .actions{grid-template-columns:1fr}
-      .secondary-actions{grid-template-columns:1fr 1fr}
       .nav-grid{grid-template-columns:repeat(5, minmax(0,1fr));}
       .nav-dot{height:34px;font-size:11px}
       .stats .pill{flex:1 1 calc(50% - 8px);text-align:center}
@@ -159,9 +187,9 @@
 </head>
 <body>
   <div class="wrap">
-    <header>
-      <h1>Ôn tập trắc nghiệm An toàn &amp; Bảo mật thông tin</h1>
-      <p class="sub">Web tĩnh luyện tập 273 câu — làm bài trực tiếp trên trình duyệt, không cần cài đặt.</p>
+    <header id="appHeader">
+      <h1>Ôn tập An toàn &amp; Bảo mật thông tin</h1>
+      <p class="sub" id="headerSub">273 câu trắc nghiệm — chọn bộ đề và bắt đầu.</p>
     </header>
 
     <section class="panel" id="setupPanel">
@@ -201,27 +229,33 @@
       <div class="stats" id="bankStats"></div>
     </section>
 
-    <section class="panel hidden" id="quizPanel">
-      <div class="meta">
-        <div id="progressText">Câu 1/1</div>
-        <div id="modeText"></div>
+    <section class="panel hidden quiz-panel" id="quizPanel">
+      <div class="quiz-top">
+        <div class="quiz-top-left">
+          <span class="q-progress" id="progressText">Câu 1/1</span>
+        </div>
+        <div class="quiz-top-right">
+          <button class="btn btn-ghost top-submit" id="homeBtn" type="button">Trang đề thi</button>
+          <button class="icon-btn" id="settingsBtn" type="button" aria-label="Tùy chọn" title="Tùy chọn">⋯</button>
+        </div>
       </div>
       <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
-      <div class="stats">
+      <div class="stats stats-compact" id="liveStats">
+        <span class="pill" id="modeText"></span>
         <span class="pill ok" id="correctPill">Đúng: 0</span>
         <span class="pill bad" id="wrongPill">Sai: 0</span>
         <span class="pill" id="answeredPill">Đã làm: 0</span>
         <span class="pill warn" id="flagPill">Chưa chắc: 0</span>
-        <span class="pill" id="autosavePill">✓ Tự động lưu</span>
+        <span class="pill" id="autosavePill">✓ Tự lưu</span>
       </div>
 
-      <div class="quiz-layout" style="margin-top:18px">
+      <div class="quiz-layout">
         <div class="quiz-main">
           <div class="topbar">
             <span class="q-source" id="qSource"></span>
             <button class="flag-btn" id="flagBtn" type="button" title="Đánh dấu câu này để xem lại sau">
               <span class="star" id="flagStar">☆</span>
-              <span id="flagBtnText">Đánh dấu chưa chắc</span>
+              <span id="flagBtnText">Chưa chắc</span>
             </button>
           </div>
           <p class="question" id="questionText"></p>
@@ -229,13 +263,8 @@
           <div class="feedback" id="feedback"></div>
 
           <div class="main-actions">
-            <button class="btn btn-ghost" id="prevBtn">← Câu trước</button>
-            <button class="btn btn-primary" id="checkBtn">Kiểm tra</button>
-            <button class="btn btn-primary hidden" id="nextBtn">Câu tiếp →</button>
-          </div>
-          <div class="secondary-actions">
-            <button class="btn btn-ghost" id="toggleSidebarBtn" type="button">☰ Danh sách câu</button>
-            <button class="btn btn-ghost" id="finishBtn" type="button">Nộp bài</button>
+            <button class="btn btn-ghost" id="prevBtn">← Trước</button>
+            <button class="btn btn-primary" id="nextBtn">Tiếp →</button>
           </div>
         </div>
       </div>
@@ -251,8 +280,11 @@
         <button class="btn btn-ghost hidden" id="showAllBtn" type="button">Xem tất cả câu</button>
         <button class="btn btn-ghost" id="nextFlagBtn" type="button">Tới câu chưa chắc tiếp</button>
         <button class="btn btn-ghost" id="shuffleBtn" type="button">Làm lại (random)</button>
+        <button class="btn btn-ghost" id="changeSetBtn" type="button">Đổi bộ đề / cài đặt</button>
+        <button class="btn btn-primary" id="finishBtnSidebar" type="button">Nộp bài</button>
       </div>
       <div class="nav-grid" id="navGrid"></div>
+      <p class="muted" style="font-size:12px;margin:12px 2px 0;">Bấm số câu để nhảy nhanh. Nút "Nộp bài" ở cuối danh sách này.</p>
       <div class="legend">
         <span><i class="dot-sample answered"></i>Đã chọn</span>
         <span><i class="dot-sample correct"></i>Đúng</span>
@@ -261,7 +293,8 @@
       </div>
     </aside>
     <div class="sidebar-overlay" id="sidebarOverlay"></div>
-    <button class="drawer-toggle hidden" id="drawerToggle" type="button">☰ Danh sách câu <span class="badge" id="drawerBadge">0/0</span></button>
+    <button class="submit-fab hidden" id="submitFab" type="button">Nộp bài</button>
+    <button class="drawer-toggle hidden" id="drawerToggle" type="button" aria-label="Danh sách câu">☰ Danh sách câu</button>
 
     <section class="panel result hidden" id="resultPanel">
       <h2>Kết quả</h2>
@@ -279,7 +312,7 @@
   <div class="toast" id="toast"></div>
 
     <footer>
-      Mẹo: dùng chế độ <b>Luyện tập</b> để xem đáp án ngay, hoặc chế độ <b>Kiểm tra</b> để tự chấm như thi thật.
+      Mẹo: bấm <b>Tiếp</b> để xem đáp án rồi tự chuyển câu. Mở <b>☰</b> để xem danh sách câu / nộp bài.
     </footer>
   </div>
 
@@ -305,6 +338,8 @@
       clearSaveBtn: document.getElementById('clearSaveBtn'),
       bankStats: document.getElementById('bankStats'),
       setupPanel: document.getElementById('setupPanel'),
+      appHeader: document.getElementById('appHeader'),
+      headerSub: document.getElementById('headerSub'),
       quizPanel: document.getElementById('quizPanel'),
       resultPanel: document.getElementById('resultPanel'),
       progressText: document.getElementById('progressText'),
@@ -321,9 +356,8 @@
       optionsWrap: document.getElementById('optionsWrap'),
       feedback: document.getElementById('feedback'),
       prevBtn: document.getElementById('prevBtn'),
-      checkBtn: document.getElementById('checkBtn'),
       nextBtn: document.getElementById('nextBtn'),
-      finishBtn: document.getElementById('finishBtn'),
+      finishBtnSidebar: document.getElementById('finishBtnSidebar'),
       flagBtn: document.getElementById('flagBtn'),
       flagStar: document.getElementById('flagStar'),
       flagBtnText: document.getElementById('flagBtnText'),
@@ -339,12 +373,15 @@
       retryWrongBtn: document.getElementById('retryWrongBtn'),
       restartBtn: document.getElementById('restartBtn'),
       backBtn: document.getElementById('backBtn'),
-      toggleSidebarBtn: document.getElementById('toggleSidebarBtn'),
+      changeSetBtn: document.getElementById('changeSetBtn'),
       closeSidebarBtn: document.getElementById('closeSidebarBtn'),
       sidebar: document.getElementById('sidebar'),
       sidebarOverlay: document.getElementById('sidebarOverlay'),
+      settingsBtn: document.getElementById('settingsBtn'),
+      homeBtn: document.getElementById('homeBtn'),
+      liveStats: document.getElementById('liveStats'),
       drawerToggle: document.getElementById('drawerToggle'),
-      drawerBadge: document.getElementById('drawerBadge'),
+      submitFab: document.getElementById('submitFab'),
     };
 
     let quiz = [];
@@ -360,6 +397,7 @@
     let finished = false;
     let toastTimer = null;
     let sidebarOpen = false;
+    let showLiveStats = false;
 
     function setSidebar(open) {
       sidebarOpen = !!open;
@@ -369,12 +407,11 @@
     }
     function updateDrawer() {
       const show = !els.quizPanel.classList.contains('hidden');
-      els.drawerToggle.classList.toggle('hidden', !show);
+      const onResult = !els.resultPanel.classList.contains('hidden');
       document.querySelector('.wrap').classList.toggle('quiz-active', show);
-      if (quiz.length) {
-        const s = getScore();
-        els.drawerBadge.textContent = `${s.total - s.unanswered}/${s.total}`;
-      }
+      els.appHeader.style.display = (show || onResult) ? 'none' : '';
+      els.drawerToggle.classList.toggle('hidden', !show);
+      els.submitFab.classList.toggle('hidden', !show);
     }
 
     function showToast(msg) {
@@ -398,7 +435,7 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           quiz, index, answers, revealed, flagged, requeued,
-          lastConfig, viewMode, finished
+          lastConfig, viewMode, finished, showLiveStats
         }));
       } catch (e) { /* storage unavailable */ }
     }
@@ -418,6 +455,7 @@
       lastConfig = st.lastConfig;
       viewMode = st.viewMode || 'all';
       finished = !!st.finished;
+      showLiveStats = !!st.showLiveStats;
       els.setupPanel.classList.add('hidden');
       if (finished) {
         els.quizPanel.classList.add('hidden');
@@ -612,8 +650,9 @@
       const uniqueTotal = uniqueQuiz().length;
       const repeatNote = total > uniqueTotal ? ` • gồm ${total - uniqueTotal} câu lặp lại` : '';
       els.progressText.textContent = `Câu ${index + 1}/${total}${viewLabel}${repeatNote}`;
-      els.modeText.textContent = lastConfig.mode === 'practice' ? 'Chế độ: Luyện tập' : 'Chế độ: Kiểm tra';
+      els.modeText.textContent = lastConfig.mode === 'practice' ? 'Luyện tập' : 'Kiểm tra';
       els.progressBar.style.width = ((index + 1) / total * 100) + '%';
+      els.liveStats.classList.toggle('show', !!showLiveStats);
       updatePills();
 
       const sourceText = SOURCE_LABEL[q.source] || q.source;
@@ -624,7 +663,7 @@
       const isFlagged = !!flagged[q.uid];
       els.flagBtn.classList.toggle('active', isFlagged);
       els.flagStar.textContent = isFlagged ? '★' : '☆';
-      els.flagBtnText.textContent = isFlagged ? 'Đã đánh dấu chưa chắc' : 'Đánh dấu chưa chắc';
+      els.flagBtnText.textContent = isFlagged ? 'Đã đánh dấu' : 'Chưa chắc';
 
       const chosen = answers[q.uid] || ''; // original key
       const showAnswer = lastConfig.mode === 'practice' && !!revealed[q.uid];
@@ -693,12 +732,23 @@
       }
 
       const pos = visibleIndices.indexOf(index);
+      const isLast = pos >= visibleIndices.length - 1;
       els.prevBtn.disabled = pos <= 0;
-      els.nextBtn.classList.toggle('hidden', pos >= visibleIndices.length - 1);
+
+      // Single primary action: show answer then advance (practice), or just advance (exam)
+      els.nextBtn.classList.remove('hidden');
       if (lastConfig.mode === 'practice') {
-        els.checkBtn.classList.toggle('hidden', !!revealed[q.uid]);
+        const checked = !!revealed[q.uid];
+        if (!checked) {
+          els.nextBtn.textContent = isLast ? 'Xem đáp án' : 'Xem đáp án / Tiếp';
+          els.nextBtn.dataset.action = 'reveal-next';
+        } else {
+          els.nextBtn.textContent = isLast ? 'Nộp bài' : 'Tiếp →';
+          els.nextBtn.dataset.action = isLast ? 'finish' : 'next';
+        }
       } else {
-        els.checkBtn.classList.add('hidden');
+        els.nextBtn.textContent = isLast ? 'Nộp bài' : 'Tiếp →';
+        els.nextBtn.dataset.action = isLast ? 'finish' : 'next';
       }
 
       renderNav();
@@ -796,7 +846,8 @@
       finished = true;
       if (doSave) saveState();
       setSidebar(false);
-      els.drawerToggle.classList.add('hidden');
+      updateDrawer();
+
       const percent = s.total ? Math.round((s.correct / s.total) * 100) : 0;
       els.quizPanel.classList.add('hidden');
       els.resultPanel.classList.remove('hidden');
@@ -948,11 +999,36 @@
       updateBankStats();
     });
     els.prevBtn.addEventListener('click', () => goToOffset(-1));
-    els.nextBtn.addEventListener('click', () => goToOffset(1));
-    els.checkBtn.addEventListener('click', checkCurrent);
-    els.finishBtn.addEventListener('click', finishQuiz);
+    els.nextBtn.addEventListener('click', () => {
+      const action = els.nextBtn.dataset.action;
+      if (action === 'finish') { finishQuiz(); return; }
+      if (action === 'reveal-next') {
+        const q = current();
+        const wasRevealed = !!revealed[q.uid];
+        if (!wasRevealed) {
+          checkCurrent(); // reveals + queues wrong if needed
+          // If this is the last question in view, stay to show answer; else auto-advance shortly
+          const pos = visibleIndices.indexOf(index);
+          const isLast = pos >= visibleIndices.length - 1;
+          if (!isLast) {
+            setTimeout(() => {
+              // only advance if still on same question and it's revealed
+              if (current() && current().uid === q.uid && revealed[q.uid]) goToOffset(1);
+            }, 850);
+          }
+          return;
+        }
+      }
+      goToOffset(1);
+    });
+    els.finishBtnSidebar.addEventListener('click', finishQuiz);
+    els.submitFab.addEventListener('click', finishQuiz);
+    els.settingsBtn.addEventListener('click', () => {
+      showLiveStats = !showLiveStats;
+      els.liveStats.classList.toggle('show', showLiveStats);
+      saveState();
+    });
     function toggleSidebar() { setSidebar(!sidebarOpen); }
-    els.toggleSidebarBtn.addEventListener('click', toggleSidebar);
     els.drawerToggle.addEventListener('click', toggleSidebar);
     els.closeSidebarBtn.addEventListener('click', () => setSidebar(false));
     els.sidebarOverlay.addEventListener('click', () => setSidebar(false));
@@ -1003,16 +1079,19 @@
       const config = { ...lastConfig, shuffleQ: true };
       startQuiz(config, null, false);
     });
-    els.backBtn.addEventListener('click', () => {
+    function goSetup() {
       const st = readSavedState();
       els.resumeBtn.classList.toggle('hidden', !st);
       setSidebar(false);
-      els.drawerToggle.classList.add('hidden');
       els.resultPanel.classList.add('hidden');
       els.quizPanel.classList.add('hidden');
       els.setupPanel.classList.remove('hidden');
+      updateDrawer();
       updateBankStats();
-    });
+    }
+    els.backBtn.addEventListener('click', goSetup);
+    els.changeSetBtn.addEventListener('click', goSetup);
+    els.homeBtn.addEventListener('click', goSetup);
     els.resumeBtn.addEventListener('click', () => {
       const st = readSavedState();
       if (st) restoreState(st);
@@ -1046,7 +1125,17 @@
     if (saved) {
       els.resumeBtn.classList.remove('hidden');
       restoreState(saved);
-      showToast(finished ? 'Đã khôi phục kết quả bài làm trước đó' : 'Đã khôi phục bài làm trước đó (đã lưu đánh dấu & câu trả lời)');
+      showToast(finished ? 'Đã khôi phục kết quả bài làm trước đó' : 'Đã khôi phục bài làm trước đó');
+    } else {
+      // Auto-start so users see the first question immediately (mobile-friendly).
+      startQuiz({
+        source: 'all',
+        mode: 'practice',
+        count: 0,
+        shuffleQ: true,
+        shuffleO: false,
+        repeatWrong: true,
+      });
     }
   </script>
 </body>
